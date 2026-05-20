@@ -401,26 +401,28 @@ double AgenteEstudiante::heuristica1(const Tablero& tablero) {
 
                 int misPiezas = 0;
                 int susPiezas = 0;
+                double bonusCentro = 0;
 
                 for (int k = 0; k < n; k++) {
-                    int celda = tablero.getCelda(f + df[d]*k, c + dc[d]*k);
+                    int fk = f + df[d]*k;
+                    int ck = c + dc[d]*k;
+                    int celda = tablero.getCelda(fk, ck);
                     if (celda == id) misPiezas++;
                     else if (celda == oponente) susPiezas++;
+                    // Bonus por cercanía al centro
+                    bonusCentro += (tablero.getFilas() - abs(fk - tablero.getFilas()/2))
+                                 + (tablero.getColumnas() - abs(ck - tablero.getColumnas()/2));
                 }
 
-                // Ventana solo mía
                 if (susPiezas == 0 && misPiezas > 0) {
                     double peso = pow(10.0, misPiezas);
-                    // Amenaza inminente: n-1 piezas mías en ventana limpia
                     if (misPiezas == n - 1) peso *= 5.0;
-                    score += peso;
+                    score += peso + bonusCentro * 0.1;
                 }
-                // Ventana solo del oponente
                 if (misPiezas == 0 && susPiezas > 0) {
                     double peso = pow(10.0, susPiezas);
-                    // Amenaza inminente del oponente: URGENTE bloquear
                     if (susPiezas == n - 1) peso *= 10.0;
-                    score -= peso;
+                    score -= peso + bonusCentro * 0.1;
                 }
             }
         }
