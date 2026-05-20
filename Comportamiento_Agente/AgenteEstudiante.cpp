@@ -103,9 +103,11 @@ AgenteEstudiante::Resultado AgenteEstudiante::Status(const Tablero &tablero, std
 
     int ganador = tablero.comprobarGanador();
 
+    // Si ganador = 0 es que no hay ganador, y si ganador = -1 es que hay empate 
     if (ganador == id) return Resultado::VICTORIA;
     if (ganador != 0 && ganador != -1) return Resultado::DERROTA;
 
+    // Si hay empate o tablero sin casillas libres se desempata por lineas de 4
     if (ganador == -1 || tablero.estaLleno()) {
         int desempate = tablero.getGanadorDesempate();
         if (desempate == id) return Resultado::VICTORIA;
@@ -113,6 +115,7 @@ AgenteEstudiante::Resultado AgenteEstudiante::Status(const Tablero &tablero, std
         return Resultado::DERROTA;
     }
 
+    // Si no hay movimiento valido copia tablero y se pasa turno (llamando recursivamente)
     if (!tablero.tieneMovimientosValidos()) {
         Tablero copia = tablero;
         copia.pasarTurno();
@@ -120,6 +123,7 @@ AgenteEstudiante::Resultado AgenteEstudiante::Status(const Tablero &tablero, std
         return Status(copia, movIgnorado);
     }
 
+    // Obtener sucesores
     auto sucesores = tablero.getSucesoresConMovimientos();
     bool esMaximizador = (tablero.getJugadorTurno() == id);
 
@@ -129,6 +133,8 @@ AgenteEstudiante::Resultado AgenteEstudiante::Status(const Tablero &tablero, std
         std::pair<int,int> movHijo;
         Resultado res = Status(hijo, movHijo);
 
+        // Si es nodo MAX (tu turno) busca VICTORIA, sino guarda empate cono minimo
+        // Si es nodo MIN (oponente) busca DERROTA tuya
         if (esMaximizador) {
             if (res == Resultado::VICTORIA) {
                 Mov = movimiento;
@@ -185,7 +191,11 @@ double AgenteEstudiante::minimax(const Tablero &tablero, int profundidad, int pr
     // Casos terminales
     int ganador = tablero.comprobarGanador();
     if (ganador == id) return GANAR;
+
+    // Si ganador = 0 es que no hay ganador, y si ganador = -1 es que hay empate 
     if (ganador != 0 && ganador != -1) return PERDER;
+
+    // Si hay empate o tablero sin casillas libres se desempata por lineas de 4
     if (ganador == -1 || tablero.estaLleno()) {
         int desempate = tablero.getGanadorDesempate();
         if (desempate == id) return GANAR;
@@ -198,7 +208,7 @@ double AgenteEstudiante::minimax(const Tablero &tablero, int profundidad, int pr
         return heuristica(tablero);
     }
 
-    // Sin movimientos: pasar turno
+    // Si no hay movimiento valido copia tablero y se pasa turno (llamando recursivamente)
     if (!tablero.tieneMovimientosValidos()) {
         Tablero copia = tablero;
         copia.pasarTurno();
@@ -206,6 +216,7 @@ double AgenteEstudiante::minimax(const Tablero &tablero, int profundidad, int pr
         return minimax(copia, profundidad + 1, prof_Max, movIgnorado);
     }
 
+    // Obtener sucesores
     auto sucesores = tablero.getSucesoresConMovimientos();
     bool esMaximizador = (tablero.getJugadorTurno() == id);
 
@@ -215,6 +226,8 @@ double AgenteEstudiante::minimax(const Tablero &tablero, int profundidad, int pr
         std::pair<int,int> movHijo;
         double valor = minimax(hijo, profundidad + 1, prof_Max, movHijo);
 
+        // Si es nodo MAX (tu turno) busca VICTORIA, sino guarda empate cono minimo
+        // Si es nodo MIN (oponente) busca DERROTA tuya
         if (esMaximizador) {
             if (valor > mejorValor) {
                 mejorValor = valor;
@@ -272,7 +285,11 @@ double AgenteEstudiante::alfaBeta(const Tablero &tablero, int profundidad, int p
     // Casos terminales
     int ganador = tablero.comprobarGanador();
     if (ganador == id) return GANAR;
+
+    // Si ganador = 0 es que no hay ganador, y si ganador = -1 es que hay empate 
     if (ganador != 0 && ganador != -1) return PERDER;
+
+    // Si hay empate o tablero sin casillas libres se desempata por lineas de 4
     if (ganador == -1 || tablero.estaLleno()) {
         int desempate = tablero.getGanadorDesempate();
         if (desempate == id) return GANAR;
@@ -285,7 +302,7 @@ double AgenteEstudiante::alfaBeta(const Tablero &tablero, int profundidad, int p
         return heuristica(tablero);
     }
 
-    // Sin movimientos: pasar turno
+    // Si no hay movimiento valido copia tablero y se pasa turno (llamando recursivamente)
     if (!tablero.tieneMovimientosValidos()) {
         Tablero copia = tablero;
         copia.pasarTurno();
@@ -293,6 +310,7 @@ double AgenteEstudiante::alfaBeta(const Tablero &tablero, int profundidad, int p
         return alfaBeta(copia, profundidad + 1, prof_Max, alfa, beta, movIgnorado);
     }
 
+    // Obtener sucesores
     auto sucesores = tablero.getSucesoresConMovimientos();
     bool esMaximizador = (tablero.getJugadorTurno() == id);
 
@@ -302,6 +320,10 @@ double AgenteEstudiante::alfaBeta(const Tablero &tablero, int profundidad, int p
         std::pair<int,int> movHijo;
         double valor = alfaBeta(hijo, profundidad + 1, prof_Max, alfa, beta, movHijo);
 
+        // alfa es mejor garantizado para MAX
+        // beta es mejor garantizado para MIN
+        // Nodo MAX alfa = max(alfa, mejorValor)
+        // Nodo MIN beta = min(beta, mejorValor)
         if (esMaximizador) {
             if (valor > mejorValor) {
                 mejorValor = valor;
@@ -316,7 +338,7 @@ double AgenteEstudiante::alfaBeta(const Tablero &tablero, int profundidad, int p
             beta = std::min(beta, mejorValor);
         }
 
-        // Poda
+        // Poda porque el resto de sucesores no podrian mejorar el resultado desde el punto de vista del antecesor
         if (beta <= alfa) break;
     }
 
@@ -391,6 +413,7 @@ double AgenteEstudiante::heuristica1(const Tablero& tablero) {
     int df[] = {0, 1, 1, 1};
     int dc[] = {1, 0, 1, -1};
 
+    // Recorre ventanas tamanio n en las 4 direcciones
     for (int f = 0; f < tablero.getFilas(); f++) {
         for (int c = 0; c < tablero.getColumnas(); c++) {
             for (int d = 0; d < 4; d++) {
@@ -399,6 +422,7 @@ double AgenteEstudiante::heuristica1(const Tablero& tablero) {
                 if (ff < 0 || ff >= tablero.getFilas()) continue;
                 if (cc < 0 || cc >= tablero.getColumnas()) continue;
 
+                // Cuenta cuantas fichas mias y del rival hay
                 int misPiezas = 0;
                 int susPiezas = 0;
                 double bonusCentro = 0;
@@ -409,17 +433,22 @@ double AgenteEstudiante::heuristica1(const Tablero& tablero) {
                     int celda = tablero.getCelda(fk, ck);
                     if (celda == id) misPiezas++;
                     else if (celda == oponente) susPiezas++;
+
                     // Bonus por cercanía al centro
                     bonusCentro += (tablero.getFilas() - abs(fk - tablero.getFilas()/2))
                                  + (tablero.getColumnas() - abs(ck - tablero.getColumnas()/2));
                 }
 
                 if (susPiezas == 0 && misPiezas > 0) {
+
+                    // Si la ventana es mia 10^misPiezas y x5 si estoy a punto de ganar
                     double peso = pow(10.0, misPiezas);
                     if (misPiezas == n - 1) peso *= 5.0;
                     score += peso + bonusCentro * 0.1;
                 }
                 if (misPiezas == 0 && susPiezas > 0) {
+
+                    // Si la ventana es del rival 10^susPiezas y x10 si estoy a punto de perder porque es mas prioritario no perder
                     double peso = pow(10.0, susPiezas);
                     if (susPiezas == n - 1) peso *= 10.0;
                     score -= peso + bonusCentro * 0.1;
