@@ -15,6 +15,10 @@ bool AgenteEstudiante::tieneLimiteDeTiempo() const {
     return modo != ModoJuego::STATUS;
 }
 
+/********************************************************************************************************/
+/*                                  METODOS YA IMPLEMENTADOS                                            */
+/********************************************************************************************************/
+
 std::pair<int, int> AgenteEstudiante::think(const Tablero& tablero) {
     std::pair<int, int> mejor;
     nodosVisitados = 0;
@@ -44,7 +48,6 @@ std::pair<int, int> AgenteEstudiante::think(const Tablero& tablero) {
         
     return {-1, -1};
 }
-
 
 /**
  * @brief Compara dos tableros para identificar cuál ha sido el movimiento realizado.
@@ -82,6 +85,9 @@ std::pair<int, int> AgenteEstudiante::JuegaAleatorio(const Tablero& tablero) {
     return Mov;
 }
 
+/********************************************************************************************************/
+/*                                              STATUS                                                  */
+/********************************************************************************************************/
 
 /**
  * @brief Algoritmo de resolución completa para estados de final de juego.
@@ -95,11 +101,67 @@ AgenteEstudiante::Resultado AgenteEstudiante::Status(const Tablero &tablero, std
     nodosVisitados++;
     /* ============== Empieza a partir de aquí tu implementación  =============== */
 
+    int ganador = tablero.comprobarGanador();
 
-    return Resultado::EMPATE;
+    if (ganador == id) return Resultado::VICTORIA;
+    if (ganador != 0 && ganador != -1) return Resultado::DERROTA;
+
+    if (ganador == -1 || tablero.estaLleno()) {
+        int desempate = tablero.getGanadorDesempate();
+        if (desempate == id) return Resultado::VICTORIA;
+        if (desempate == -1) return Resultado::EMPATE;
+        return Resultado::DERROTA;
+    }
+
+    if (!tablero.tieneMovimientosValidos()) {
+        Tablero copia = tablero;
+        copia.pasarTurno();
+        std::pair<int,int> movIgnorado;
+        return Status(copia, movIgnorado);
+    }
+
+    auto sucesores = tablero.getSucesoresConMovimientos();
+    bool esMaximizador = (tablero.getJugadorTurno() == id);
+
+    Resultado mejorResultado = esMaximizador ? Resultado::DERROTA : Resultado::VICTORIA;
+
+    for (auto& [hijo, movimiento] : sucesores) {
+        std::pair<int,int> movHijo;
+        Resultado res = Status(hijo, movHijo);
+
+        if (esMaximizador) {
+            if (res == Resultado::VICTORIA) {
+                Mov = movimiento;
+                return Resultado::VICTORIA;
+            }
+            if (res == Resultado::EMPATE && mejorResultado == Resultado::DERROTA) {
+                mejorResultado = Resultado::EMPATE;
+                Mov = movimiento;
+            }
+            if (res == Resultado::DERROTA && Mov == std::make_pair(-1,-1)) {
+                Mov = movimiento;
+            }
+        } else {
+            if (res == Resultado::DERROTA) {
+                Mov = movimiento;
+                return Resultado::DERROTA;
+            }
+            if (res == Resultado::EMPATE && mejorResultado == Resultado::VICTORIA) {
+                mejorResultado = Resultado::EMPATE;
+                Mov = movimiento;
+            }
+            if (res == Resultado::VICTORIA && Mov == std::make_pair(-1,-1)) {
+                Mov = movimiento;
+            }
+        }
+    }
+
+    return mejorResultado;
 }
 
-
+/********************************************************************************************************/
+/*                                           MINIMAX                                                    */
+/********************************************************************************************************/
 
 /**
  * @brief Implementación del algoritmo Minimax clásico.
@@ -120,10 +182,58 @@ double AgenteEstudiante::minimax(const Tablero &tablero, int profundidad, int pr
     }
     /* ============== Empieza a partir de aquí tu implementación  =============== */
 
+    // Casos terminales
+    int ganador = tablero.comprobarGanador();
+    if (ganador == id) return GANAR;
+    if (ganador != 0 && ganador != -1) return PERDER;
+    if (ganador == -1 || tablero.estaLleno()) {
+        int desempate = tablero.getGanadorDesempate();
+        if (desempate == id) return GANAR;
+        if (desempate == -1) return 0;
+        return PERDER;
+    }
 
-    return 0;
+    // Límite de profundidad: evaluamos con heurística
+    if (profundidad >= prof_Max) {
+        return heuristica(tablero);
+    }
+
+    // Sin movimientos: pasar turno
+    if (!tablero.tieneMovimientosValidos()) {
+        Tablero copia = tablero;
+        copia.pasarTurno();
+        std::pair<int,int> movIgnorado;
+        return minimax(copia, profundidad + 1, prof_Max, movIgnorado);
+    }
+
+    auto sucesores = tablero.getSucesoresConMovimientos();
+    bool esMaximizador = (tablero.getJugadorTurno() == id);
+
+    double mejorValor = esMaximizador ? MenosInfinito : MasInfinito;
+
+    for (auto& [hijo, movimiento] : sucesores) {
+        std::pair<int,int> movHijo;
+        double valor = minimax(hijo, profundidad + 1, prof_Max, movHijo);
+
+        if (esMaximizador) {
+            if (valor > mejorValor) {
+                mejorValor = valor;
+                Mov = movimiento;
+            }
+        } else {
+            if (valor < mejorValor) {
+                mejorValor = valor;
+                Mov = movimiento;
+            }
+        }
+    }
+
+    return mejorValor;
 }
 
+/********************************************************************************************************/
+/*                                           ALFA BETA                                                  */
+/********************************************************************************************************/
 
 /**
  * @brief Punto de entrada para el juego inteligente.
@@ -137,9 +247,6 @@ std::pair<int, int> AgenteEstudiante::JuegaInteligente(const Tablero& tablero) {
     std::cout << "Valor Minimax: " << valor << "\tJugada: (" << Mov.first << ", " << Mov.second << ")\n";
     return Mov;
 }
-
-
-
 
 /**
  * @brief Implementación del algoritmo Minimax con Poda Alfa-Beta.
@@ -162,9 +269,63 @@ double AgenteEstudiante::alfaBeta(const Tablero &tablero, int profundidad, int p
     }
     /* ============== Empieza a partir de aquí tu implementación  =============== */
 
+    // Casos terminales
+    int ganador = tablero.comprobarGanador();
+    if (ganador == id) return GANAR;
+    if (ganador != 0 && ganador != -1) return PERDER;
+    if (ganador == -1 || tablero.estaLleno()) {
+        int desempate = tablero.getGanadorDesempate();
+        if (desempate == id) return GANAR;
+        if (desempate == -1) return 0;
+        return PERDER;
+    }
 
-    return 0;
+    // Límite de profundidad
+    if (profundidad >= prof_Max) {
+        return heuristica(tablero);
+    }
+
+    // Sin movimientos: pasar turno
+    if (!tablero.tieneMovimientosValidos()) {
+        Tablero copia = tablero;
+        copia.pasarTurno();
+        std::pair<int,int> movIgnorado;
+        return alfaBeta(copia, profundidad + 1, prof_Max, alfa, beta, movIgnorado);
+    }
+
+    auto sucesores = tablero.getSucesoresConMovimientos();
+    bool esMaximizador = (tablero.getJugadorTurno() == id);
+
+    double mejorValor = esMaximizador ? MenosInfinito : MasInfinito;
+
+    for (auto& [hijo, movimiento] : sucesores) {
+        std::pair<int,int> movHijo;
+        double valor = alfaBeta(hijo, profundidad + 1, prof_Max, alfa, beta, movHijo);
+
+        if (esMaximizador) {
+            if (valor > mejorValor) {
+                mejorValor = valor;
+                Mov = movimiento;
+            }
+            alfa = std::max(alfa, mejorValor);
+        } else {
+            if (valor < mejorValor) {
+                mejorValor = valor;
+                Mov = movimiento;
+            }
+            beta = std::min(beta, mejorValor);
+        }
+
+        // Poda
+        if (beta <= alfa) break;
+    }
+
+    return mejorValor;
 }
+
+/********************************************************************************************************/
+/*                                           HEURISTICAS                                                */
+/********************************************************************************************************/
 
 /**
  * @brief Función heurística para evaluar la calidad de un tablero.
@@ -182,6 +343,10 @@ double AgenteEstudiante::heuristica(const Tablero& tablero) {
         default: return heuristica1(tablero);
     }
 }
+
+/********************************************************************************************************/
+/*                                  METODOS YA IMPLEMENTADOS                                            */
+/********************************************************************************************************/
 
 double AgenteEstudiante::heuristicaPrueba(const Tablero& tablero) {
     // n es el número de fichas en línea para ganar.
@@ -209,10 +374,59 @@ double AgenteEstudiante::heuristicaPrueba(const Tablero& tablero) {
     return score_positivo - score_negativo;
 }
 
+/********************************************************************************************************/
+/*                                         MIS HEURISTICAS                                              */
+/********************************************************************************************************/
 
 double AgenteEstudiante::heuristica1(const Tablero& tablero) {
-    //A implementar por el estudiante
-return 0;
+    
+    int oponente = (id == 1) ? 2 : 1;
+    int n = tablero.getNParaGanar();
+    double score = 0;
+
+    int ganador = tablero.comprobarGanador();
+    if (ganador == id) return GANAR;
+    if (ganador == oponente) return PERDER;
+
+    int df[] = {0, 1, 1, 1};
+    int dc[] = {1, 0, 1, -1};
+
+    for (int f = 0; f < tablero.getFilas(); f++) {
+        for (int c = 0; c < tablero.getColumnas(); c++) {
+            for (int d = 0; d < 4; d++) {
+                int ff = f + df[d] * (n - 1);
+                int cc = c + dc[d] * (n - 1);
+                if (ff < 0 || ff >= tablero.getFilas()) continue;
+                if (cc < 0 || cc >= tablero.getColumnas()) continue;
+
+                int misPiezas = 0;
+                int susPiezas = 0;
+
+                for (int k = 0; k < n; k++) {
+                    int celda = tablero.getCelda(f + df[d]*k, c + dc[d]*k);
+                    if (celda == id) misPiezas++;
+                    else if (celda == oponente) susPiezas++;
+                }
+
+                // Ventana solo mía
+                if (susPiezas == 0 && misPiezas > 0) {
+                    double peso = pow(10.0, misPiezas);
+                    // Amenaza inminente: n-1 piezas mías en ventana limpia
+                    if (misPiezas == n - 1) peso *= 5.0;
+                    score += peso;
+                }
+                // Ventana solo del oponente
+                if (misPiezas == 0 && susPiezas > 0) {
+                    double peso = pow(10.0, susPiezas);
+                    // Amenaza inminente del oponente: URGENTE bloquear
+                    if (susPiezas == n - 1) peso *= 10.0;
+                    score -= peso;
+                }
+            }
+        }
+    }
+
+    return score;
 }
 
 double AgenteEstudiante::heuristica2(const Tablero& tablero) {
