@@ -374,6 +374,8 @@ double AgenteEstudiante::heuristica(const Tablero& tablero) {
                 break;
         case 2: return heuristica2(tablero);
                 break;
+        case 3: return heuristica3(tablero); 
+                break;
         default: return heuristica1(tablero);
     }
 }
@@ -512,7 +514,93 @@ double AgenteEstudiante::heuristica1(const Tablero& tablero) {
 }
 
 double AgenteEstudiante::heuristica2(const Tablero& tablero) {
-    //A implementar por el estudiante
-return 0;
+    int oponente = (id == 1) ? 2 : 1;
+    int n = tablero.getNParaGanar();
+    double score = 0;
+
+    int ganador = tablero.comprobarGanador();
+    if (ganador == id) return GANAR;
+    if (ganador == oponente) return PERDER;
+
+    int df[] = {0, 1, 1, 1};
+    int dc[] = {1, 0, 1, -1};
+
+    for (int f = 0; f < tablero.getFilas(); f++) {
+        for (int c = 0; c < tablero.getColumnas(); c++) {
+            for (int d = 0; d < 4; d++) {
+                int ff = f + df[d] * (n - 1);
+                int cc = c + dc[d] * (n - 1);
+                if (ff < 0 || ff >= tablero.getFilas()) continue;
+                if (cc < 0 || cc >= tablero.getColumnas()) continue;
+
+                int misPiezas = 0;
+                int susPiezas = 0;
+
+                for (int k = 0; k < n; k++) {
+                    int celda = tablero.getCelda(f + df[d]*k, c + dc[d]*k);
+                    if (celda == id) misPiezas++;
+                    else if (celda == oponente) susPiezas++;
+                }
+
+                if (susPiezas == 0 && misPiezas > 0) {
+                    score += pow(10.0, misPiezas);
+                }
+                if (misPiezas == 0 && susPiezas > 0) {
+                    score -= pow(10.0, susPiezas) * 1.5;
+                }
+            }
+        }
+    }
+    return score;
+}
+
+double AgenteEstudiante::heuristica3(const Tablero& tablero) {
+    int oponente = (id == 1) ? 2 : 1;
+    int n = tablero.getNParaGanar();
+    double score = 0;
+
+    int ganador = tablero.comprobarGanador();
+    if (ganador == id) return GANAR;
+    if (ganador == oponente) return PERDER;
+
+    int df[] = {0, 1, 1, 1};
+    int dc[] = {1, 0, 1, -1};
+
+    for (int f = 0; f < tablero.getFilas(); f++) {
+        for (int c = 0; c < tablero.getColumnas(); c++) {
+            for (int d = 0; d < 4; d++) {
+                int ff = f + df[d] * (n - 1);
+                int cc = c + dc[d] * (n - 1);
+                if (ff < 0 || ff >= tablero.getFilas()) continue;
+                if (cc < 0 || cc >= tablero.getColumnas()) continue;
+
+                int misPiezas = 0;
+                int susPiezas = 0;
+                double bonusCentro = 0;
+
+                for (int k = 0; k < n; k++) {
+                    int fk = f + df[d]*k;
+                    int ck = c + dc[d]*k;
+                    int celda = tablero.getCelda(fk, ck);
+                    if (celda == id) misPiezas++;
+                    else if (celda == oponente) susPiezas++;
+                    bonusCentro += (tablero.getFilas() - abs(fk - tablero.getFilas()/2))
+                                 + (tablero.getColumnas() - abs(ck - tablero.getColumnas()/2));
+                }
+
+                if (susPiezas == 0 && misPiezas > 0) {
+                    double peso = pow(10.0, misPiezas);
+                    if (misPiezas == n - 1) peso *= 5.0;
+                    score += peso + bonusCentro * 0.1;
+                }
+                if (misPiezas == 0 && susPiezas > 0) {
+                    double peso = pow(10.0, susPiezas);
+                    if (susPiezas == n - 1) peso *= 10.0;
+                    score -= peso + bonusCentro * 0.1;
+                }
+            }
+        }
+    }
+    return score;
 }
 
